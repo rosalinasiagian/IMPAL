@@ -1,0 +1,204 @@
+-- Database: reservasi_gusteau's
+
+-- 1. Tabel User (Parent untuk Pelanggan dan Admin)
+CREATE TABLE User (
+    userId VARCHAR(50) PRIMARY KEY,
+    nama VARCHAR(100) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    nomorHP VARCHAR(20) NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    role ENUM('pelanggan', 'admin', 'manager') NOT NULL,
+    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 2. Tabel Pelanggan (extends User)
+CREATE TABLE Pelanggan (
+    pelangganId VARCHAR(50) PRIMARY KEY,
+    userId VARCHAR(50) NOT NULL,
+    totalPoin INT DEFAULT 0,
+    FOREIGN KEY (userId) REFERENCES User(userId) ON DELETE CASCADE
+);
+
+-- 3. Tabel Admin (extends User)
+CREATE TABLE Admin (
+    adminId VARCHAR(50) PRIMARY KEY,
+    userId VARCHAR(50) NOT NULL,
+    jabatan VARCHAR(50),
+    FOREIGN KEY (userId) REFERENCES User(userId) ON DELETE CASCADE
+);
+
+-- 4. Tabel Restoran
+CREATE TABLE Restoran (
+    restoranId VARCHAR(50) PRIMARY KEY,
+    namaRestoran VARCHAR(100) NOT NULL,
+    alamat TEXT NOT NULL,
+    nomorTelepon VARCHAR(20),
+    kapasitas INT NOT NULL,
+    jamBuka TIME NOT NULL,
+    jamTutup TIME NOT NULL,
+    deskripsi TEXT,
+    fotoRestoran VARCHAR(255),
+    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 5. Tabel Meja
+CREATE TABLE Meja (
+    mejaId VARCHAR(50) PRIMARY KEY,
+    restoranId VARCHAR(50) NOT NULL,
+    nomorMeja INT NOT NULL,
+    kapasitas INT NOT NULL,
+    status ENUM('tersedia', 'terisi', 'reserved', 'maintenance') DEFAULT 'tersedia',
+    FOREIGN KEY (restoranId) REFERENCES Restoran(restoranId) ON DELETE CASCADE,
+    UNIQUE KEY unique_meja (restoranId, nomorMeja)
+);
+
+-- 6. Tabel Menu
+CREATE TABLE Menu (
+    menuId VARCHAR(50) PRIMARY KEY,
+    restoranId VARCHAR(50) NOT NULL,
+    nama VARCHAR(100) NOT NULL,
+    kategori ENUM('makanan', 'minuman', 'appetizer', 'dessert') NOT NULL,
+    harga DECIMAL(10,2) NOT NULL,
+    deskripsi TEXT,
+    fotoMenu VARCHAR(255),
+    ketersediaan BOOLEAN DEFAULT TRUE,
+    FOREIGN KEY (restoranId) REFERENCES Restoran(restoranId) ON DELETE CASCADE
+);
+
+-- 7. Tabel Reservasi
+CREATE TABLE Reservasi (
+    idReservasi VARCHAR(50) PRIMARY KEY,
+    pelangganId VARCHAR(50) NOT NULL,
+    restoranId VARCHAR(50) NOT NULL,
+    mejaId VARCHAR(50) NOT NULL,
+    tanggal DATE NOT NULL,
+    waktu TIME NOT NULL,
+    jumlahTamu INT NOT NULL,
+    status ENUM('pending', 'confirmed', 'completed', 'cancelled') DEFAULT 'pending',
+    catatanKhusus TEXT,
+    estimasiWaktuTunggu INT DEFAULT 0,
+    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pelangganId) REFERENCES Pelanggan(pelangganId) ON DELETE CASCADE,
+    FOREIGN KEY (restoranId) REFERENCES Restoran(restoranId) ON DELETE CASCADE,
+    FOREIGN KEY (mejaId) REFERENCES Meja(mejaId) ON DELETE CASCADE
+);
+
+-- 8. Tabel Pesanan
+CREATE TABLE Pesanan (
+    pesananId VARCHAR(50) PRIMARY KEY,
+    idReservasi VARCHAR(50) NOT NULL,
+    menuId VARCHAR(50) NOT NULL,
+    jumlah INT NOT NULL,
+    subtotal DECIMAL(10,2) NOT NULL,
+    catatan TEXT,
+    FOREIGN KEY (idReservasi) REFERENCES Reservasi(idReservasi) ON DELETE CASCADE,
+    FOREIGN KEY (menuId) REFERENCES Menu(menuId) ON DELETE CASCADE
+);
+
+-- 9. Tabel Pembayaran
+CREATE TABLE Pembayaran (
+    idPembayaran VARCHAR(50) PRIMARY KEY,
+    idReservasi VARCHAR(50) NOT NULL,
+    idPromo VARCHAR(50),
+    total DECIMAL(10,2) NOT NULL,
+    metodePembayaran ENUM('cash', 'transfer', 'e-wallet', 'credit_card') NOT NULL,
+    statusPembayaran ENUM('pending', 'success', 'failed') DEFAULT 'pending',
+    poinDigunakan INT DEFAULT 0,
+    poinDidapat INT DEFAULT 0,
+    tanggalPembayaran TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (idReservasi) REFERENCES Reservasi(idReservasi) ON DELETE CASCADE,
+    FOREIGN KEY (idPromo) REFERENCES Promosi(idPromo)
+);
+
+-- 10. Tabel Poin
+CREATE TABLE Poin (
+    idPoin VARCHAR(50) PRIMARY KEY,
+    pelangganId VARCHAR(50) NOT NULL,
+    jumlahPoin INT NOT NULL,
+    tipe ENUM('earn', 'redeem') NOT NULL,
+    keterangan VARCHAR(255),
+    tanggalUpdate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pelangganId) REFERENCES Pelanggan(pelangganId) ON DELETE CASCADE
+);
+
+-- 11. Tabel Review
+CREATE TABLE Review (
+    reviewId VARCHAR(50) PRIMARY KEY,
+    pelangganId VARCHAR(50) NOT NULL,
+    restoranId VARCHAR(50) NOT NULL,
+    idReservasi VARCHAR(50),
+    rating INT CHECK (rating BETWEEN 1 AND 5),
+    komentar TEXT,
+    tanggalReview TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pelangganId) REFERENCES Pelanggan(pelangganId) ON DELETE CASCADE,
+    FOREIGN KEY (restoranId) REFERENCES Restoran(restoranId) ON DELETE CASCADE,
+    FOREIGN KEY (idReservasi) REFERENCES Reservasi(idReservasi)
+);
+
+-- 12. Tabel Notifikasi
+CREATE TABLE Notifikasi (
+    idNotifikasi VARCHAR(50) PRIMARY KEY,
+    pelangganId VARCHAR(50) NOT NULL,
+    judulNotifikasi VARCHAR(150) NOT NULL,
+    pesan TEXT NOT NULL,
+    tipe ENUM('reservasi', 'promosi', 'pembayaran', 'reminder') NOT NULL,
+    statusBaca BOOLEAN DEFAULT FALSE,
+    tanggalKirim TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (pelangganId) REFERENCES Pelanggan(pelangganId) ON DELETE CASCADE
+);
+
+-- 14. Tabel Laporan
+CREATE TABLE Laporan (
+    laporanId VARCHAR(50) PRIMARY KEY,
+    restoranId VARCHAR(50) NOT NULL,
+    bulan VARCHAR(20) NOT NULL,
+    tahun INT NOT NULL,
+    totalReservasi INT DEFAULT 0,
+    totalPendapatan DECIMAL(15,2) DEFAULT 0,
+    generatedBy VARCHAR(50),
+    tanggalGenerate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (restoranId) REFERENCES Restoran(restoranId) ON DELETE CASCADE,
+    FOREIGN KEY (generatedBy) REFERENCES Admin(adminId)
+);
+
+-- 2. Mulai implementasikan basis data Tubes APPL 
+
+-- Data Sample untuk User (2 Pelanggan, 1 Admin)
+INSERT INTO User (userId, nama, email, nomorHP, password, role) VALUES
+('USR001', 'Diana', 'dian@email.com', '081234567890', 'hashed_password_1', 'pelanggan'),
+('USR002', 'Imel', 'imelda@email.com', '081298765432', 'hashed_password_2', 'pelanggan'),
+('USR003', 'Rosa', 'admin@gusteau.com', '081234567899', 'hashed_password_admin', 'admin');
+
+-- Data Sample untuk Pelanggan
+INSERT INTO Pelanggan (pelangganId, userId, totalPoin) VALUES
+('PLG001', 'USR001', 150),
+('PLG002', 'USR002', 200);
+
+-- Data Sample untuk Admin
+INSERT INTO Admin (adminId, userId, jabatan) VALUES
+('ADM001', 'USR003', 'Manager Operasional');
+
+-- Data Sample untuk Restoran
+INSERT INTO Restoran (restoranId, namaRestoran, alamat, nomorTelepon, kapasitas, jamBuka, jamTutup, deskripsi) VALUES
+('RST001', 'Gusteau Paris Branch', 'Jl. Telekomunikasi No. 1, Bandung', '0227564321', 50, '10:00:00', '22:00:00', 'Restoran fine dining dengan masakan Perancis'),
+('RST002', 'Gusteau Jakarta Branch', 'Jl. Sudirman No. 123, Jakarta', '0218765432', 80, '11:00:00', '23:00:00', 'Cabang Jakarta dengan suasana elegan');
+
+-- Data Sample untuk Meja
+INSERT INTO Meja (mejaId, restoranId, nomorMeja, kapasitas, status) VALUES
+('MJ001', 'RST001', 1, 4, 'tersedia'),
+('MJ002', 'RST001', 2, 2, 'tersedia'),
+('MJ003', 'RST002', 1, 6, 'tersedia');
+
+-- Data Sample untuk Menu
+INSERT INTO Menu (menuId, restoranId, nama, kategori, harga, deskripsi, ketersediaan) VALUES
+('MN001', 'RST001', 'Ratatouille Special', 'makanan', 85000.00, 'Hidangan sayuran khas Perancis', TRUE),
+('MN002', 'RST001', 'French Onion Soup', 'appetizer', 45000.00, 'Sup bawang klasik Perancis', TRUE),
+('MN003', 'RST001', 'Crème Brûlée', 'dessert', 55000.00, 'Dessert krim karamel', TRUE),
+('MN004', 'RST002', 'Coq au Vin', 'makanan', 120000.00, 'Ayam masak wine merah', TRUE);
+
+-- Data Sample untuk Reservasi
+INSERT INTO Reservasi (idReservasi, pelangganId, restoranId, mejaId, tanggal, waktu, jumlahTamu, status, estimasiWaktuTunggu) VALUES
+('RES001', 'PLG001', 'RST001', 'MJ001', '2025-10-25', '19:00:00', 4, 'confirmed', 15),
+('RES002', 'PLG002', 'RST002', 'MJ003', '2025-10-26', '18:30:00', 6, 'pending', 20);
+
